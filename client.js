@@ -106,7 +106,7 @@ function showTitle() {
 // --------------------------------------------------------------------------
 
 function hideAll() {
-  ['waiting', 'progressBox', 'questionCard', 'thanks', 'report'].forEach(id => $(id).classList.add('hidden'));
+  ['waiting', 'progressBox', 'questionCard', 'thanks', 'report', 'ask'].forEach(id => $(id).classList.add('hidden'));
 }
 
 function showWaiting() {
@@ -118,7 +118,7 @@ function showWaiting() {
 function renderQuestion() {
   view = 'questions';
   const total = poll.questions.length, q = poll.questions[step], chosen = choices[step];
-  ['waiting', 'thanks', 'report'].forEach(id => $(id).classList.add('hidden'));
+  ['waiting', 'thanks', 'report', 'ask'].forEach(id => $(id).classList.add('hidden'));
   $('progressBox').classList.remove('hidden'); $('questionCard').classList.remove('hidden');
   $('lead').textContent = 'Puoi rivedere e cambiare le tue scelte prima di inviare.';
   $('stepNum').textContent = String(step + 1).padStart(2, '0');
@@ -193,7 +193,51 @@ async function showFinal(received) {
   $('thanksText').innerHTML = received ? 'Abbiamo ricevuto la tua votazione.<br>I risultati verranno mostrati sullo schermo in sala.' : 'Non è più possibile votare.<br>Segui i risultati sullo schermo in sala.';
   $('thanksReceipt').classList.toggle('hidden', !received);
   $('lead').textContent = received ? 'La tua risposta è stata registrata.' : 'Grazie per l’interesse.';
+  showAsk();
 }
+
+// --------------------------------------------------------------------------
+// Domande al relatore (dopo il voto, anche a votazione chiusa)
+// --------------------------------------------------------------------------
+
+const MAX_QUESTIONS = 5;
+const askKey = () => `conexa-asked-${session.id}-${session.round}`;
+let asking = false;
+
+function sentQuestions() { const list = safeParse(localStorage.getItem(askKey())); return Array.isArray(list) ? list : []; }
+
+function showAsk() {
+  $('ask').classList.remove('hidden');
+  const sent = sentQuestions();
+  $('askSent').innerHTML = sent.map(q => `<li>${esc(q)}</li>`).join('');
+  const left = MAX_QUESTIONS - sent.length;
+  const full = left <= 0;
+  $('askBody').disabled = full; $('askName').disabled = full;
+  $('askBody').placeholder = full ? 'Hai inviato il numero massimo di domande.' : 'Scrivi la tua domanda su questo argomento…';
+  $('askCount').textContent = sent.length ? (full ? 'Domande inviate al relatore' : `Puoi inviarne ancora ${left}`) : '';
+  try { if (!$('askName').value) $('askName').value = localStorage.getItem('conexa-ask-name') || ''; } catch {}
+  updateAskButton();
+}
+function updateAskButton() { $('askSend').disabled = asking || !$('askBody').value.trim() || sentQuestions().length >= MAX_QUESTIONS; }
+$('askBody').addEventListener('input', updateAskButton);
+
+$('askSend').onclick = async () => {
+  const body = $('askBody').value.trim(), author = $('askName').value.trim();
+  if (!body || asking || !session) return;
+  asking = true; updateAskButton(); $('askSend').textContent = 'Invio…';
+  const { error } = await db.rpc('submit_question', { p_session_id: session.id, p_participant_id: participantId, p_body: body, p_author: author || null });
+  asking = false; $('askSend').textContent = 'Invia domanda';
+  if (error) {
+    const m = String(error.message || '').toLowerCase();
+    toast(m.includes('too many') ? 'Hai già inviato il numero massimo di domande.' : 'Invio non riuscito. Riprova tra poco.');
+    updateAskButton(); return;
+  }
+  localStorage.setItem(askKey(), JSON.stringify([...sentQuestions(), body]));
+  try { localStorage.setItem('conexa-ask-name', author); } catch {}
+  $('askBody').value = '';
+  toast('Domanda inviata al relatore.');
+  showAsk();
+};
 
 // --------------------------------------------------------------------------
 

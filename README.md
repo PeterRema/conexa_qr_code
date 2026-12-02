@@ -10,6 +10,7 @@ Sito statico per GitHub Pages, con Supabase come archivio condiviso. Non serve u
 | `sondaggio.html?p=<codice>` | **Pagina fissa da proiettare** per ogni sondaggio: QR grande, stato della votazione, partecipanti e risultati live. Con l’accesso admin nello stesso browser mostra i comandi Avvia, Chiudi e Azzera. |
 | `client.html?p=<codice>` | **Link fisso per votare** (è quello del QR). Porta sempre alla votazione in corso di quel sondaggio; se non è ancora iniziata mostra un’attesa e passa alle domande da sola. |
 | `client.html?session=<id>` | Link di una sessione precisa (compatibilità con i QR delle versioni precedenti). |
+| `domande.html?p=<codice>` | **Vista relatore**: le domande inviate dal pubblico per quel sondaggio, a caratteri grandi, con “Risposta data”, “Evidenzia” ed “Elimina”. Richiede l’accesso amministratore. |
 | `live.html` | Presentazione Canva con il sondaggio in sovrimpressione. |
 
 I link con `?p=<codice>` non cambiano mai, anche quando avvii nuove votazioni o azzeri i voti: si possono inserire una volta per tutte nella presentazione. Nella scheda **Modelli e link** ci sono i pulsanti Copia, Scarica QR (PNG) e **Copia tutti i link**.
@@ -24,6 +25,12 @@ I link con `?p=<codice>` non cambiano mai, anche quando avvii nuove votazioni o 
 - **Nascondi dall’elenco** toglie il modello dal menu di avvio lasciando link e storico. **Elimina modello** cancella modello, sessioni e voti: se ci sono sessioni bisogna riscrivere il codice per confermare.
 
 I 7 sondaggi della presentazione, prima in `polls.js`, ora sono nel database e si modificano dal pannello. `polls.js` non serve più e si può cancellare dal repository.
+
+## Domande al relatore
+
+Dopo il voto (o aprendo il link a votazione chiusa) il pubblico vede il riquadro “Hai una domanda per il relatore?”: testo fino a 1000 caratteri, nome facoltativo, massimo 5 domande a persona per sessione. Il pubblico non vede le domande degli altri né i risultati.
+
+Le domande arrivano in tempo reale nella gestione (sotto i risultati della sessione) e nella vista relatore `domande.html?p=<codice>`, raggiungibile anche dal pulsante **Domande** della pagina da proiettare. In evidenza in cima, poi le altre dalla più vecchia; quelle segnate come risposte si nascondono (si possono rivedere con “Mostra anche le risposte”). **Azzera e riapri** cancella anche le domande della sessione.
 
 ## Votazioni
 

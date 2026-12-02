@@ -1,5 +1,8 @@
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
-import { db, configured, $, esc, toPoll, loadCounts, percent, questionHint, voteUrl, presenterUrl, shortUrl, slugify, errorCode, toast, throttled } from './common.js';
+import { db, configured, $, esc, toPoll, loadCounts, percent, questionHint, voteUrl, presenterUrl, speakerUrl, shortUrl, slugify, errorCode, toast, throttled } from './common.js';
+import { mountQuestions, injectQaCss } from './qa.js';
+injectQaCss();
+let qaBoard = null, qaSessionId = null;
 
 let isAdmin = false, currentUserId = null;
 let models = [], sessions = [], selectedSessionId = null, countsChannel = null;
@@ -245,6 +248,7 @@ function renderModelSide() {
   const p = presenterUrl(m.slug), v = voteUrl(m.slug);
   $('modelLinks').innerHTML = `
     <div class="linkbox"><b>Pagina da proiettare</b><code>${esc(shortUrl(p))}</code><div class="btns"><button class="btn mini" data-copy="${esc(p)}">Copia</button><a class="btn mini" href="${esc(p)}" target="_blank" rel="noopener">Apri ↗</a></div></div>
+    <div class="linkbox"><b>Vista relatore (domande del pubblico)</b><code>${esc(shortUrl(speakerUrl(m.slug)))}</code><div class="btns"><button class="btn mini" data-copy="${esc(speakerUrl(m.slug))}">Copia</button><a class="btn mini" href="${esc(speakerUrl(m.slug))}" target="_blank" rel="noopener">Apri ↗</a></div></div>
     <div class="linkbox"><b>Link per votare</b><code>${esc(shortUrl(v))}</code><div class="btns"><button class="btn mini" data-copy="${esc(v)}">Copia</button><a class="btn mini" href="${esc(v)}" target="_blank" rel="noopener">Apri ↗</a><button class="btn mini" id="qrDownload">Scarica QR (PNG)</button></div></div>`;
   bindCopy($('modelLinks'));
   $('qrDownload').onclick = () => downloadQR(m);
@@ -347,9 +351,17 @@ function watchCounts(s) {
 }
 const refreshView = throttled(() => renderSession(), 800);
 
+function mountQa(s) {
+  const id = s && isAdmin ? s.id : null;
+  if (id === qaSessionId) return;
+  qaBoard?.destroy(); qaBoard = null; qaSessionId = id; $('qaView').innerHTML = '';
+  if (id) qaBoard = mountQuestions($('qaView'), id);
+}
+
 async function renderSession() {
   const s = sessions.find(x => x.id === selectedSessionId);
   watchCounts(s);
+  mountQa(s && modelBySlug(s.poll_slug) ? s : null);
   if (!s) { $('sessionView').innerHTML = '<div class="empty">Seleziona una sessione nello storico o avviane una nuova.</div>'; renderQR(null); return; }
   const poll = modelBySlug(s.poll_slug);
   if (!poll) { $('sessionView').innerHTML = '<div class="empty">Il modello di questa sessione non esiste più.</div>'; renderQR(null); return; }
@@ -363,7 +375,7 @@ async function renderSession() {
   $('sessionView').innerHTML = `
     <div class="session-title"><div><h2>${esc(poll.name)}</h2><p>Avviata il ${new Date(s.created_at).toLocaleString('it-IT')} · codice ${s.id.slice(0, 8)}${s.closed_at ? ` · chiusa il ${new Date(s.closed_at).toLocaleString('it-IT')}` : ''}${s.reset_at ? ` · azzerata il ${new Date(s.reset_at).toLocaleString('it-IT')}` : ''}</p></div><span class="state ${open ? '' : 'closed'}">${open ? '● In corso' : 'Chiusa'}</span></div>
     <div class="stats"><div class="stat"><strong id="responsesTotal">${participants.toLocaleString('it-IT')}</strong><span>partecipanti</span></div><div class="stat"><strong>${String(poll.questions.length).padStart(2, '0')}</strong><span>domande</span></div></div>
-    <div class="actions">${isAdmin ? `${open ? '<button class="btn" id="sClose">Chiudi votazione</button>' : ''}<button class="btn" id="sReset">Azzera e riapri</button><button class="btn danger" id="sDelete">Elimina sessione</button>` : ''}<a class="btn" href="${esc(presenterUrl(poll.slug))}" target="_blank" rel="noopener">Pagina da proiettare ↗</a></div>
+    <div class="actions">${isAdmin ? `${open ? '<button class="btn" id="sClose">Chiudi votazione</button>' : ''}<button class="btn" id="sReset">Azzera e riapri</button><button class="btn danger" id="sDelete">Elimina sessione</button>` : ''}<a class="btn" href="${esc(presenterUrl(poll.slug))}" target="_blank" rel="noopener">Pagina da proiettare ↗</a><a class="btn" href="${esc(speakerUrl(poll.slug))}" target="_blank" rel="noopener">Vista relatore ↗</a></div>
     <div class="questions">${poll.questions.map((q, qi) => questionMarkup(q, qi, counts[qi], participants)).join('')}</div>`;
   $('sClose')?.addEventListener('click', () => sessionAction('close_session', s, 'Chiudere la votazione? Non saranno più accettati voti.', 'Votazione chiusa.'));
   $('sReset')?.addEventListener('click', () => sessionAction('reset_session', s, `Azzerare tutti i voti (${participants}) e riaprire la votazione?\nL’operazione non si può annullare.`, 'Voti azzerati, votazione riaperta.'));

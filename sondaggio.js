@@ -1,5 +1,5 @@
 import QRCode from 'https://esm.sh/qrcode@1.5.4';
-import { db, configured, $, esc, loadPoll, currentSession, loadCounts, percent, questionHint, voteUrl, shortUrl, toast, throttled, errorCode } from './common.js';
+import { db, configured, $, esc, loadPoll, currentSession, loadCounts, percent, questionHint, voteUrl, speakerUrl, shortUrl, toast, throttled, errorCode } from './common.js';
 
 // Pagina fissa da proiettare: sondaggio.html?p=<slug>
 // Mostra il QR del link fisso, lo stato della votazione e i risultati live.
@@ -16,6 +16,7 @@ async function start() {
   poll = await loadPoll(slug);
   if (!poll) return message(`Il sondaggio “${esc(slug)}” non esiste. Controlla il link nella gestione.`);
   renderTitle();
+  $('btnQuestions').href = speakerUrl(slug);
   await drawQR();
   session = await currentSession(slug);
   watchCounts();

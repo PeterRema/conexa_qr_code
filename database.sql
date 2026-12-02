@@ -284,6 +284,9 @@ begin
   update public.poll_sessions set status = 'closed', closed_at = now()
    where poll_slug = slug and status = 'open' and id <> p_session_id;
   perform public.clear_session_votes(p_session_id);
+  if to_regclass('public.audience_questions') is not null then
+    execute 'delete from public.audience_questions where session_id = $1' using p_session_id;
+  end if;
   update public.poll_sessions set status = 'open', closed_at = null where id = p_session_id;
 end $$;
 
@@ -410,10 +413,80 @@ grant select on public.poll_catalog, public.poll_sessions, public.response_count
 grant select on public.poll_admins to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Domande del pubblico al relatore (v3.2)
+-- Il pubblico le invia dopo il voto; solo gli amministratori le leggono.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.audience_questions (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.poll_sessions(id) on delete cascade,
+  participant_id uuid not null,
+  author text,
+  body text not null,
+  created_at timestamptz not null default now(),
+  answered boolean not null default false,
+  answered_at timestamptz,
+  starred boolean not null default false
+);
+create index if not exists audience_questions_session on public.audience_questions (session_id, created_at);
+alter table public.audience_questions enable row level security;
+
+drop policy if exists "admins read questions" on public.audience_questions;
+create policy "admins read questions" on public.audience_questions
+  for select to authenticated using (public.is_admin());
+revoke all on public.audience_questions from anon, authenticated;
+grant select on public.audience_questions to authenticated;
+
+-- Invio di una domanda: testo 1–1000 caratteri, nome facoltativo fino a 60,
+-- massimo 5 domande per partecipante e 1000 per sessione.
+create or replace function public.submit_question(p_session_id uuid, p_participant_id uuid, p_body text, p_author text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare body text := btrim(coalesce(p_body, '')); who text := nullif(btrim(coalesce(p_author, '')), '');
+begin
+  if p_participant_id is null or body = '' or char_length(body) > 1000 or char_length(coalesce(who, '')) > 60 then
+    raise exception 'Invalid question';
+  end if;
+  perform 1 from public.poll_sessions where id = p_session_id for update;
+  if not found then raise exception 'Session not found'; end if;
+  if (select count(*) from public.audience_questions where session_id = p_session_id and participant_id = p_participant_id) >= 5 then
+    raise exception 'Too many questions';
+  end if;
+  if (select count(*) from public.audience_questions where session_id = p_session_id) >= 1000 then
+    raise exception 'Too many questions';
+  end if;
+  insert into public.audience_questions (session_id, participant_id, author, body) values (p_session_id, p_participant_id, who, body);
+end $$;
+revoke execute on function public.submit_question(uuid, uuid, text, text) from public;
+grant execute on function public.submit_question(uuid, uuid, text, text) to anon, authenticated;
+
+create or replace function public.mark_question(p_id uuid, p_answered boolean default null, p_starred boolean default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  update public.audience_questions
+     set answered = coalesce(p_answered, answered),
+         answered_at = case when p_answered is true then now() when p_answered is false then null else answered_at end,
+         starred = coalesce(p_starred, starred)
+   where id = p_id;
+end $$;
+
+create or replace function public.delete_question(p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  delete from public.audience_questions where id = p_id;
+end $$;
+revoke execute on function public.mark_question(uuid, boolean, boolean) from public, anon;
+revoke execute on function public.delete_question(uuid) from public, anon;
+grant execute on function public.mark_question(uuid, boolean, boolean) to authenticated;
+grant execute on function public.delete_question(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Realtime: totali, stato sessioni e modifiche ai modelli arrivano subito ai telefoni.
 -- ---------------------------------------------------------------------------
 do $$ begin alter publication supabase_realtime add table public.response_counts; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.poll_sessions; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.poll_catalog; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.audience_questions; exception when duplicate_object then null; end $$;
 
 commit;

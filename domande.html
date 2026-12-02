@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080a20">
+<title>Conexa 2026 · Domande al relatore</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{--bg:#080a20;--line:#a0b1ff24;--muted:#9ba3c6;--white:#f5f6ff;--cyan:#57d9ff;--green:#53e1b7;--red:#ff456d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 85% 0,#364aff30,transparent 38%),radial-gradient(ellipse at 10% 100%,#ff315519,transparent 40%),var(--bg);color:var(--white);font-family:'DM Sans',sans-serif}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(14px,2vw,24px) clamp(16px,3vw,40px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;font:700 clamp(14px,1.2vw,18px) 'Space Grotesk'}.mark{height:34px;width:34px;border:1px solid #57d9ff77;border-radius:10px;display:grid;place-items:center;color:var(--cyan)}.brand span{color:var(--cyan)}
+.state{font-size:12px;color:#c3c9e2;border:1px solid var(--line);border-radius:99px;padding:7px 12px}
+main{max-width:1100px;margin:0 auto;padding:clamp(18px,2.4vw,34px) clamp(16px,3vw,40px) 60px}
+.eyebrow{font-size:11px;letter-spacing:.17em;color:#929ec7;text-transform:uppercase}
+h1{font:600 clamp(26px,3vw,44px)/1.1 'Space Grotesk';letter-spacing:-.035em;margin:8px 0 6px;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:13px;margin:0 0 8px}
+.btn{border:1px solid var(--line);border-radius:9px;background:#ffffff08;color:var(--white);padding:9px 13px;font:600 12px 'DM Sans';cursor:pointer;text-decoration:none}
+.btn:hover{background:#ffffff14}.btn:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.btn.primary{border:0;background:linear-gradient(100deg,#436bff,#7257f8)}.btn.danger{color:#ffb3c2;border-color:#ff456d55}
+.card{border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#191c40ee,#10122dee);padding:22px}
+.notice{color:#b8c4ec;font-size:15px;line-height:1.6}
+.login{max-width:380px}.login label{display:block;font-size:10px;letter-spacing:.12em;color:#9da8cc;margin:12px 0 5px}
+.login input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#0b0e27;color:#fff;font:14px 'DM Sans'}
+.login .btn{margin-top:14px;width:100%;padding:12px}.err{color:#ffb3c2;font-size:12px;min-height:16px;margin-top:10px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,12px);padding:10px 14px;background:#202650;border:1px solid #6d7fff66;border-radius:9px;font-size:12px;opacity:0;transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><div class="mark">◈</div><div>CONEXA<span>·</span>LIVE</div></div><div class="state" id="state">Caricamento…</div></header>
+<main>
+  <div class="eyebrow">Vista relatore</div>
+  <h1 id="title">Domande dal pubblico</h1>
+  <p class="sub" id="sub">Le domande arrivano qui in tempo reale. Segna “Risposta data” man mano che rispondi.</p>
+  <section class="card login hidden" id="login"><p class="notice" style="margin-top:0">Accedi con l’account amministratore per leggere le domande.</p>
+    <form id="loginForm"><label for="email">EMAIL</label><input id="email" type="email" autocomplete="username" required><label for="password">PASSWORD</label><input id="password" type="password" autocomplete="current-password" required><button class="btn primary" type="submit" id="loginButton">Accedi</button><div class="err" id="loginError"></div></form></section>
+  <section class="card hidden" id="message"><p class="notice" id="messageText" style="margin:0"></p></section>
+  <div id="board"></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./domande.js"></script>
+</body>
+</html>

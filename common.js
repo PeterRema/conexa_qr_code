@@ -35,6 +35,7 @@ export async function loadPoll(slug) {
 const base = () => new URL('./', location.href);
 export const voteUrl = (slug) => { const u = new URL('client.html', base()); u.searchParams.set('p', slug); return u.href; };
 export const presenterUrl = (slug) => { const u = new URL('sondaggio.html', base()); u.searchParams.set('p', slug); return u.href; };
+export const speakerUrl = (slug) => { const u = new URL('domande.html', base()); u.searchParams.set('p', slug); return u.href; };
 export const sessionUrl = (id) => { const u = new URL('client.html', base()); u.searchParams.set('session', id); return u.href; };
 export const shortUrl = (href) => href.replace(/^https?:\/\//, '');
 
