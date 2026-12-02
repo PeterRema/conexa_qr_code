@@ -1,4 +1,4 @@
-import { db, configured, $, esc, loadPoll, currentSession, loadCounts, percent, questionHint, toast, throttled, uuid } from './common.js';
+import { db, configured, $, esc, loadPoll, currentSession, questionHint, toast, throttled, uuid } from './common.js';
 
 // Due modi di aprire la pagina:
 //   client.html?p=<slug>        link fisso del sondaggio (segue la sessione in corso)
@@ -8,7 +8,7 @@ const slugParam = params.get('p');
 const sessionParam = params.get('session');
 
 let poll = null, session = null, step = 0, choices = [], participantId = null, saving = false;
-let view = 'none', countsChannel = null;
+let view = 'none';
 
 start();
 
@@ -53,7 +53,7 @@ const refreshSession = throttled(async () => {
 }, 300, 500);
 
 function apply(next) {
-  if (!next) { session = null; stopCounts(); return showWaiting(); }
+  if (!next) { session = null; return showWaiting(); }
   const changed = !session || session.id !== next.id || session.round !== next.round;
   session = next;
   if (changed) {
@@ -62,11 +62,10 @@ function apply(next) {
     const draft = safeParse(localStorage.getItem(draftKey()));
     choices = validChoices(draft) ? draft : poll.questions.map(() => []);
     step = 0;
-    watchCounts();
   }
   const voted = hasVoted();
-  if (voted) { if (changed || view !== 'final') return showFinal(true); return scheduleResults(); }
-  if (session.status === 'closed') { if (changed || view !== 'final') return showFinal(false); return scheduleResults(); }
+  if (voted) { if (changed || view !== 'final') showFinal(true); return; }
+  if (session.status === 'closed') { if (changed || view !== 'final') showFinal(false); return; }
   if (changed || view !== 'questions') renderQuestion();
 }
 
@@ -94,7 +93,6 @@ const reloadPoll = throttled(async () => {
   poll = fresh; showTitle();
   if (!validChoices(choices)) { choices = poll.questions.map(() => []); step = 0; }
   if (view === 'questions') renderQuestion();
-  else if (view === 'final') loadResults();
 }, 300, 500);
 
 function showTitle() {
@@ -189,48 +187,12 @@ function markVoted(celebrate) {
 
 async function showFinal(received) {
   view = 'final'; hideAll();
-  $('thanks').classList.toggle('hidden', !received); $('report').classList.remove('hidden');
-  if (received) $('lead').textContent = 'Grazie! Qui sotto vedi come sta rispondendo la sala.';
-  else $('lead').textContent = 'La votazione è chiusa. Ecco come ha risposto la sala.';
-  await loadResults();
-}
-
-// --------------------------------------------------------------------------
-// Risultati live
-// --------------------------------------------------------------------------
-
-function watchCounts() {
-  stopCounts();
-  countsChannel = db.channel(`client-counts-${session.id}-${session.round}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'response_counts', filter: `session_id=eq.${session.id}` }, () => scheduleResults())
-    .subscribe();
-}
-function stopCounts() { if (countsChannel) { db.removeChannel(countsChannel); countsChannel = null; } }
-
-// Con tanti telefoni in sala ogni voto arriva a tutti: aggiornamenti raggruppati e
-// distribuiti nel tempo (0,8–2 s). Chi sta ancora rispondendo non rilegge nulla.
-const scheduleResults = throttled(() => view === 'final' ? loadResults() : null, 800, 1200);
-
-async function loadResults() {
-  if (!session || !poll) return;
-  let counts, participants;
-  try {
-    const [c, s] = await Promise.all([
-      loadCounts(poll, session.id),
-      db.from('poll_sessions').select('participants').eq('id', session.id).maybeSingle()
-    ]);
-    counts = c; participants = Number(s.data?.participants ?? session.participants ?? 0);
-  } catch { $('reports').innerHTML = '<p class="lead">Risultati non disponibili al momento: riprova tra poco.</p>'; return; }
-  $('reportSub').textContent = `${participants.toLocaleString('it-IT')} ${participants === 1 ? 'partecipante' : 'partecipanti'} · risultati in tempo reale`;
-  $('reports').innerHTML = poll.questions.map((q, qi) => {
-    const mineList = Array.isArray(choices[qi]) ? choices[qi] : [];
-    return `<section class="report-question"><div class="report-q-head"><span class="qtag">DOMANDA ${String(qi + 1).padStart(2, '0')}${q.multiple ? '<span class="multi-tag">PIÙ SCELTE</span>' : ''}</span><span class="report-total"><strong>${participants.toLocaleString('it-IT')}</strong> risposte</span></div><h4>${esc(q.text)}</h4><div class="results">${q.options.map((option, oi) => {
-      const pct = percent(counts[qi][oi], participants);
-      const mine = mineList.includes(oi);
-      return `<div class="result-row ${mine ? 'mine' : ''}"><div class="result-label">${esc(option)}${mine ? '<span class="mine-tag">LA TUA</span>' : ''}</div><div class="result-track"><div class="result-fill" style="width:${pct}%"></div></div><div class="result-pct">${pct}%</div></div>`;
-    }).join('')}</div></section>`;
-  }).join('');
-  $('updated').textContent = `Aggiornato alle ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+  // Il pubblico non vede i risultati: compaiono solo sullo schermo in sala (sondaggio.html).
+  $('thanks').classList.remove('hidden');
+  $('thanksTitle').textContent = received ? 'Grazie per la partecipazione!' : 'La votazione è chiusa';
+  $('thanksText').innerHTML = received ? 'Abbiamo ricevuto la tua votazione.<br>I risultati verranno mostrati sullo schermo in sala.' : 'Non è più possibile votare.<br>Segui i risultati sullo schermo in sala.';
+  $('thanksReceipt').classList.toggle('hidden', !received);
+  $('lead').textContent = received ? 'La tua risposta è stata registrata.' : 'Grazie per l’interesse.';
 }
 
 // --------------------------------------------------------------------------
